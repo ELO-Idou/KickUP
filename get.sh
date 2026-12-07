@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# Kick one-line installer for macOS and Linux.
+#
+#   curl -fsSL https://raw.githubusercontent.com/ELO-Idou/KickUP/main/get.sh | bash
+#
+# macOS: downloads the latest release's DMG for this Mac's chip, puts Kick.app in /Applications (or
+# ~/Applications when /Applications isn't writable) and opens it. Files curl downloads carry no Gatekeeper
+# quarantine flag, so the unsigned build opens without the "damaged" warning.
+# Linux (beta, x86_64): puts the AppImage in ~/Applications, adds a menu entry and starts it.
+#
+# Options:
+#   --version <tag>   install that release (for example v0.2.0) instead of the latest
+#   --no-open         install only, don't start Kick
+#   -h, --help        show this help
+#
+# Environment:
+#   KICK_VERSION    same as --version
+#   KICK_REPO       GitHub owner/repo to download from (default ELO-Idou/KickUP)
+#   KICK_URL        exact file URL to install instead (file:// works; used for testing)
+#   KICK_APP_DIR    folder to install into (default /Applications on macOS, ~/Applications on Linux)
+#
+# Written for bash 3.2 (stock macOS). The whole script lives in main(), called on the last line, so a
+# download cut off halfway through runs nothing.
+
+set -euo pipefail
+
+say()  { printf '%s\n' "$*"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die()  { printf 'error: %s\n' "$1" >&2; exit "${2:-1}"; }
+have() { command -v "$1" >/dev/null 2>&1; }
+
+usage() { sed -n '2,21p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null | sed 's/^# \{0,1\}//' || true; }
+
+# Release asset names. Keep in step with the "Attach to a draft release" step in .github/workflows/release.yml.
+asset_for() {
+  case "$1" in
+    Darwin-arm64) echo "Kick-macos-arm64.dmg" ;;
+    Darwin-x86_64) echo "Kick-macos-x64.dmg" ;;
+    Linux-x86_64) echo "Kick-linux-x64.AppImage" ;;
+    *) return 1 ;;
+  esac
+}
+
+install_macos() {
+  local file="$1" tmp="$2" open="$3" mnt app dest
+  mnt="$tmp/mnt"
+  mkdir -p "$mnt"
+  hdiutil attach -nobrowse -readonly -noautoopen -mountpoint "$mnt" "$file" >/dev/null 2>&1 \
+    || die "couldn't open the downloaded disk image."
+  app=""
+  for app in "$mnt"/*.app; do break; done
+  if [ -z "$app" ] || [ ! -d "$app" ]; then
+    hdiutil detach -quiet "$mnt" || true
+    die "the disk image has no app inside."
+  fi
+
+  dest="${KICK_APP_DIR:-/Applications}"
+  if [ -z "${KICK_APP_DIR:-}" ] && [ ! -w "$dest" ]; then
+    dest="$HOME/Applications"
+    mkdir -p "$dest"
+    warn "/Applications isn't writable for this user, so Kick goes in $dest."
+  fi
+
+  # Quit a running copy first so the new one replaces it cleanly, including Jarvis and Roamies from before the rename.
+  osascript -e 'tell application id "com.kickup.kick" to quit' >/dev/null 2>&1 || true
+  osascript -e 'tell application id "com.erictech.jarvis" to quit' >/dev/null 2>&1 || true
+  # The menu bar app keeps running after that quit, so the old version would stay in memory: end it and its helpers
+  # (the Node sidecar leads its own process group and outlives it otherwise), waiting up to 5 s.
+  for app in Kick Jarvis Roamies; do pkill -f "/$app\.app/Contents/MacOS/" >/dev/null 2>&1 || true; done
+  for _ in 1 2 3 4 5; do
+    alive=0; for app in Kick Jarvis Roamies; do pgrep -f "/$app\.app/Contents/MacOS/" >/dev/null 2>&1 && alive=1; done
+    [ "$alive" -eq 0 ] && break; sleep 1
+  done
+
+  say "-> installing to $dest/Kick.app"
+  rm -rf "$dest/Kick.app"
+  ditto "$app" "$dest/Kick.app" || { hdiutil detach -quiet "$mnt" || true; die "couldn't copy Kick.app to $dest."; }
+  hdiutil detach -quiet "$mnt" || true
+  # Belt and braces: curl sets no quarantine flag, but clear one if something else did.
+  xattr -dr com.apple.quarantine "$dest/Kick.app" 2>/dev/null || true
+
+  if [ "$open" -eq 1 ]; then open "$dest/Kick.app"; fi
+  say "Kick is installed in $dest/Kick.app"
+}
+
+install_linux() {
+  local file="$1" open="$2" dir bin apps
+  dir="${KICK_APP_DIR:-$HOME/Applications}"
+  mkdir -p "$dir"
+  bin="$dir/Kick.AppImage"
+  apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+  mkdir -p "$apps"
+
+  pkill -f "$bin" >/dev/null 2>&1 || true
+  # The Jarvis and Roamies AppImages from before the rename: close them so they don't overwrite the migrated data.
+  pkill -f '/(Jarvis|Roamies)(_[0-9.]+_amd64)?\.AppImage' >/dev/null 2>&1 || true
+  say "-> installing to $bin"
+  cp "$file" "$bin.new"
+  chmod +x "$bin.new"
+  mv -f "$bin.new" "$bin"
+
+  cat > "$apps/kick.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Kick
+Comment=AI desktop companion
+Exec="$bin" %U
+Terminal=false
+Categories=Utility;
+EOF
+  # Old menu entries would start a second, pre-rebrand copy from the same data.
+  rm -f "$apps/jarvis.desktop" "$apps/roamies.desktop"
+
+  if ! ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2'; then
+    warn "AppImages need FUSE 2 (libfuse2 / fuse-libs). If Kick doesn't start, install it with your package manager."
+  fi
+
+  if [ "$open" -eq 1 ]; then
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+      nohup "$bin" >/dev/null 2>&1 &
+    else
+      say "No desktop session found, so Kick wasn't started. Start it from your app menu."
+    fi
+  fi
+  say "Kick is installed in $bin"
+}
+
+main() {
+  local version="${KICK_VERSION:-}" open=1
+  local repo="${KICK_REPO:-ELO-Idou/KickUP}"
+
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --version) [ $# -ge 2 ] || die "--version needs a release tag, for example v0.2.0" 64; version="$2"; shift 2 ;;
+      --version=*) version="${1#--version=}"; shift ;;
+      --no-open) open=0; shift ;;
+      -h|--help) usage; exit 0 ;;
+      *) die "unknown option: $1 (try --help)" 64 ;;
+    esac
+  done
+
+  if [ "$(id -u)" -eq 0 ]; then
+    die "please don't run this as root (or with sudo). Run it as your normal user."
+  fi
+  have curl || die "curl is missing. Install it and run this again." 69
+
+  local os arch
+  os="$(uname -s)"
+  arch="$(uname -m)"
+  case "$arch" in aarch64) arch="arm64" ;; amd64) arch="x86_64" ;; esac
+  # A shell running under Rosetta reports x86_64 on Apple silicon; install the native build anyway.
+  if [ "$os" = Darwin ] && [ "$(sysctl -n sysctl.proc_translated 2>/dev/null || echo 0)" = 1 ]; then arch="arm64"; fi
+
+  local name
+  name="$(asset_for "$os-$arch")" || die "there's no Kick build for $os $arch yet. Builds exist for macOS (Apple silicon and Intel) and Linux x86_64; Windows uses get.ps1." 1
+  if [ "$os" = Darwin ] && ! { have hdiutil && have ditto; }; then die "hdiutil and ditto are missing; is this really macOS?" 69; fi
+
+  local url="${KICK_URL:-}"
+  if [ -z "$url" ]; then
+    if [ -n "$version" ]; then url="https://github.com/$repo/releases/download/$version/$name"
+    else url="https://github.com/$repo/releases/latest/download/$name"
+    fi
+  fi
+
+  local tmp
+  tmp="$(mktemp -d 2>/dev/null || mktemp -d -t kick)"
+  # shellcheck disable=SC2064
+  trap "hdiutil detach -quiet '$tmp/mnt' >/dev/null 2>&1 || true; rm -rf '$tmp'" EXIT INT TERM
+
+  say "Kick installer"
+  say "-> downloading $url"
+  curl -fL --progress-bar "$url" -o "$tmp/$name" \
+    || die "download failed: $url. Check your internet connection, or that the release exists." 1
+
+  if [ "$os" = Darwin ]; then install_macos "$tmp/$name" "$tmp" "$open"
+  else install_linux "$tmp/$name" "$open"
+  fi
+}
+
+main "$@"
