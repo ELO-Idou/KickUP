@@ -2,7 +2,7 @@
 // huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx), pinned to one commit and checked by SHA-256.
 // Downloaded once into the user's local app data; interrupted downloads resume where they stopped.
 import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -23,7 +23,21 @@ export const sizeLabel = (model = MODEL) => `${Math.round(totalBytes(model) / 1e
 
 export function modelDir(model = MODEL) {
   const root = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Kick') : dataPaths().dir;
-  return path.join(root, 'models', model.id);
+  const dir = path.join(root, 'models', model.id);
+  // Before the rename the Windows speech model lived under %LOCALAPPDATA%\Jarvis. Bring it across once; if it
+  // can't move (another process has it open), keep using it from where it is.
+  if (!existsSync(dir) && process.env.LOCALAPPDATA) {
+    const legacy = path.join(process.env.LOCALAPPDATA, 'Jarvis', 'models', model.id);
+    if (existsSync(legacy) && isReady(legacy, model)) {
+      try {
+        mkdirSync(path.dirname(dir), { recursive: true });
+        renameSync(legacy, dir);
+      } catch {
+        return legacy;
+      }
+    }
+  }
+  return dir;
 }
 
 const READY = 'ready.json';

@@ -3304,13 +3304,15 @@ if (MAC) send({ type: 'notch_screen' });
 logLine('start', { version: VERSION, platform: process.platform, ...(LINUX ? { session: SESSION } : {}), model: config.model });
 // Windows 11: the tray icon is shown next to the clock once (wintray.mjs); after that, hiding it again is up to them.
 // Explorer adds its entry a moment after the icon appears, so it's looked for a few times.
-if (process.platform === 'win32' && process.env.KICK_EXE && !config.trayShown) {
+if (process.platform === 'win32' && process.env.KICK_EXE && (!config.trayShown || config.trayExe !== process.env.KICK_EXE)) {
   let tries = 0;
   const tryShow = () => showTrayIcon({ exe: process.env.KICK_EXE, exec: runInput }).then((r) => {
     tries++;
     if (r === 'missing' && tries < 10) return void setTimeout(tryShow, 3000).unref?.();
     logLine('tray_show', { result: r, tries });
-    if (r === 'shown') { config.trayShown = true; saveConfig(); }
+    // Remember which executable was promoted: a later rebuild or rename gets one fresh try, while a choice to hide
+    // it again for this same executable stays the user's.
+    if (r === 'shown') { config.trayShown = true; config.trayExe = process.env.KICK_EXE; saveConfig(); }
   }).catch((e) => console.error('tray show', e.message));
   setTimeout(tryShow, 2000).unref?.();
 }
