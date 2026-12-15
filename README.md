@@ -9,31 +9,27 @@
 <p>It sees your screen, points, draws, clicks and calls tools, all grounded in your second brain.</p>
 
 <p>
-<img alt="Platforms" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-desktop-1f883d?style=flat-square">
+<img alt="Platforms" src="https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-desktop-1f883d?style=flat-square">
 <img alt="Models" src="https://img.shields.io/badge/Gemini%20%C2%B7%20Claude%20%C2%B7%20ChatGPT%20%C2%B7%20local-models-d97757?style=flat-square">
 <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-0969da?style=flat-square">
 </p>
 
-<p>⭐ Star it · <a href="https://www.skool.com/erictech">Join the community →</a></p>
-
-<p>🎤 DevFest Vancouver 2026 talk: <a href="slides/Gemini%20Live%20Agents.pdf"><strong>Gemini Live Agents slides (PDF)</strong></a> · <a href="slides/">deck folder</a></p>
-
-<p><a href="#install">Install</a> · <a href="#how-it-works">How it works</a> · <a href="#second-brain">Second brain</a> · <a href="#models">Models</a> · <a href="#safety">Safety</a></p>
+<p><a href="https://github.com/ELO-Idou/KickUP">GitHub</a> · <a href="#install">Install</a> · <a href="#how-it-works">How it works</a> · <a href="#second-brain">Second brain</a> · <a href="#models">Models</a> · <a href="#safety">Safety</a></p>
 
 </div>
 
 ## Install
 
-macOS and Linux:
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/ELO-Idou/KickUP/main/get.sh | bash
-```
-
 Windows (PowerShell):
 
 ```powershell
 curl.exe -fsSL https://raw.githubusercontent.com/ELO-Idou/KickUP/main/get.ps1 | powershell -NoProfile -ExecutionPolicy Bypass -Command -
+```
+
+macOS and Linux (beta):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ELO-Idou/KickUP/main/get.sh | bash
 ```
 
 Build from source instead:
@@ -45,20 +41,15 @@ cd KickUP/showcase/tauri
 ./build.sh
 ```
 
-- Needs Rust, Node.js 22+, [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)
+- On Windows, run the build steps in **Git Bash** (Git for Windows).
+- Needs Rust, Node.js 22+, [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ## How it works
 
-```md
-# how-it-works.md
-
-1. Hold ⌃ + ⌥ and talk
+1. Hold `Ctrl + Alt` (`⌃ + ⌥` on macOS) and talk — or say “Hey Kick” when the wake word is on
 2. Kick reads your notes
 3. It answers out loud
 4. It points, draws or clicks
-```
-
-<p align="center"><img src="docs/art/kick-shows-you-how.gif" width="49%" alt="Kick rings the button to click"> <img src="docs/art/kick-explains.gif" width="49%" alt="Kick sketches an answer on screen"></p>
 
 ## Second brain
 
@@ -84,63 +75,63 @@ your-notes/
 - Put outputs in _research
 ```
 
-- Every chat starts with your `AGENTS.md`
+- Every chat starts with your `AGENTS.md` rules (or `CLAUDE.md` when there is no `AGENTS.md`)
+- `_raw/` is read-only evidence; Kick reads and cites it, but never writes, moves or deletes it
 
 ## Shortcuts
 
-```md
-# shortcuts.md
+| Action | Windows | macOS |
+| --- | --- | --- |
+| Talk | `Ctrl + Alt` | `⌃ + ⌥` |
+| Type a question | `Ctrl + Shift` | `⌥ + ⌘` |
+| Show / hide Kick | `Ctrl + Shift + S` | `⌃ + ⌥ + S` |
+| Ask about an area | `Ctrl + Shift + A` | `⌃ + ⌥ + A` |
+| Show the list | `Ctrl + Shift + L` | `⌃ + ⌥ + L` |
+| Circle something | Hold `Ctrl + Alt` and circle | Hold `⌃ + ⌘` and circle |
 
-talk       ⌃ + ⌥        Ctrl + Alt
-highlight  ⌃ + ⌘        (Mac: hold and circle)
-type       ⌥ + ⌘        Ctrl + Shift
-show       ⌃ + ⌥ + S    Ctrl + Shift + S
-```
+- Change the shortcuts under **Keys** in the panel.
+- On Linux/X11, Kick uses `Ctrl + Alt` to talk, `Ctrl + Shift` to type, and `Ctrl + Alt + S/L` for show/hide and the list. On Wayland, bind the `kick --talk`, `--summon`, `--ask`, `--list` and `--panel` commands in your desktop’s keyboard settings.
 
 ## Models
 
-```md
-# models.md
+- **Gemini** — API key (free tier available from [AI Studio](https://aistudio.google.com/apikey))
+- **Claude** — Claude Pro/Max subscription or Anthropic API key
+- **ChatGPT** — ChatGPT plan sign-in or OpenAI API key
+- **Other providers** — xAI, Kimi, Z.AI (GLM), MiniMax, Xiaomi, DeepSeek, Sakana, OpenCode, OpenRouter and Hugging Face
+- **Local** — Ollama, LM Studio and custom local servers
 
-- Gemini    free key, AI Studio
-- Claude    subscription
-- ChatGPT   subscription
-- Local     Ollama, LM Studio
-```
-
-- Free Gemini key: [AI Studio](https://aistudio.google.com/apikey)
-- Local models need vision, tool calls, **32k+ context**
+Local models need vision, tool calls and a **32k+ context** window; **Lite mode** helps with smaller models.
 
 ## Safety
 
-Risky things start off. Defaults:
+Risky actions start off. Defaults in `settings.json` (or the panel):
 
-```jsonc
-// Change them in the panel. Fixed rules can't be turned off.
+```json
 {
-  "allowActions": false, // file edits, commands, app control
-  "skipAllow":    false, // risky steps ask you first
-  "rawReadOnly":  true,  // fixed: _raw is never written
-  "telemetry":    false  // fixed: nothing goes to the developer
+  "allowActions": false,
+  "skipAllow": false
 }
 ```
 
-- Data goes only to the model you pick ([PRIVACY.md](PRIVACY.md))
+- `allowActions` — file edits, commands and app control. Off until you enable **Allow file edits and commands**.
+- `skipAllow` — skip **Allow** prompts for risky steps. Off so risky steps ask first.
+- Fixed safeguards (not settings): second-brain `_raw/` evidence is never written, moved or deleted, and Kick collects no telemetry or analytics.
+- Data leaves your computer only to the services you choose ([PRIVACY.md](PRIVACY.md)).
 
 ## Settings
 
-- Starters to copy into `~/Kick/Data/settings.json` (keys stay in the keychain): [Classic](docs/settings.classic.example.json), [Live](docs/settings.live.example.json)
+- Starters to copy into `~/Kick/Data/settings.json` — keys are kept in the OS secret store (macOS Keychain, Windows DPAPI, Linux keyring): [Classic](docs/settings.classic.example.json), [Live](docs/settings.live.example.json)
 
 ---
 
 ## Credits
 
 - Based on [Roamies](https://github.com/KenKaiii/Roamies) by Ken Kai
+- Previously modified as Jarvis by Eric Tech: second brain, updater off
 - Agent: Ken Kai's [gg-framework](https://github.com/KenKaiii/gg-framework)
-- Modified by Eric Tech, 2026-11-22: renamed, second brain, updater off
 - License: [AGPL-3.0](LICENSE). Share source if you ship changes
 - Other licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
-<sub>Art by Ken Kai. Not affiliated with Marvel, Disney or Valve. [Takedown request](https://github.com/ELO-Idou/KickUP/issues)</sub>
+<sub>Original art by Ken Kai; additional art by KickUP contributors. Not affiliated with Marvel, Disney or Valve. [Takedown request](https://github.com/ELO-Idou/KickUP/issues)</sub>
 
-<p align="center"><sub>Made by Eric Tech</sub></p>
+<p align="center"><sub><a href="https://github.com/ELO-Idou/KickUP">KickUP</a></sub></p>

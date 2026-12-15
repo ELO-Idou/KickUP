@@ -25,7 +25,7 @@ body:
     id: version
     attributes:
       label: Kick version
-      description: Find it in the panel > About.
+      description: Find it in the panel header (for example v0.3.0) or on the Updates page.
     validations:
       required: true
   - type: input
@@ -44,4 +44,4 @@ body:
     id: logs
     attributes:
       label: Diagnostics file
-      description: In Kick, open the panel > General > Help > Save diagnostics (or the tray icon's menu > Save Diagnostics…). It saves a kick-diagnostics-….log file in Downloads with keys and personal details removed. Drag that file into this box.
+      description: In Kick, open the panel > Settings > Help > Save diagnostics (or the tray icon's menu > Save Diagnostics…). It saves a kick-diagnostics-….log file in Downloads with keys and personal details removed. Drag that file into this box.

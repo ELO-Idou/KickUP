@@ -1,6 +1,6 @@
 # Privacy
 
-Effective date: 10 November 2026
+Effective date: 15 December 2026
 
 Kick is an open-source desktop app, a modified version of Roamies by Ken Kai. This page says, in plain words, what
 data Kick handles and where it goes.
@@ -50,12 +50,14 @@ Each provider's own privacy policy applies to what is sent to it.
 - **macOS:** speech is turned into text on your Mac by Apple's on-device recognizer. On Macs where on-device
   recognition isn't available, Apple's recognizer may use Apple's servers, under Apple's terms.
 - **Windows and Linux:** speech is turned into text on your computer (Parakeet).
-- The microphone is used only while you hold the talk keys (or, on Linux with Wayland, from your talk shortcut
-  until you press it again or pause).
-- **Wake word (macOS, off by default):** when you turn it on, the microphone stays open so Kick can hear
-  "Hey Kick", and macOS shows its microphone dot the whole time. That audio is turned into text only on your Mac
-  (it never starts on a Mac that would need Apple's servers). Nothing is kept or sent anywhere until you say the phrase;
-  the log notes only when it heard speech and how close that came to the phrase, never what was said.
+- The microphone is used while you hold the talk keys (or, on Linux with Wayland, from your talk shortcut
+  until you press it again or pause), while hands-free listening is open (Auto-listen or Listen after reminders),
+  and while the wake word is enabled.
+- **Wake word (macOS, Windows and Linux; off by default):** when you turn it on, the microphone stays open so Kick
+  can hear "Hey Kick", and macOS shows its microphone dot the whole time. On macOS the audio is recognised on your
+  Mac (it never starts on a Mac that would need Apple's servers); on Windows and Linux it is recognised on your
+  computer by the bundled Parakeet helper. Nothing is kept or sent anywhere until you say the phrase; the log notes
+  only when it heard speech and how close that came to the phrase, never what was said.
 - **Memory sync (off by default):** if you choose a sync folder, Kick writes your reminders, commitments and
   remembered facts to `Kick Sync/<random id>.json` in it, so your other computer can read them. Everything in that
   folder is encrypted (AES-256-GCM) with a key made from a passphrase you type on each computer; the key is kept in

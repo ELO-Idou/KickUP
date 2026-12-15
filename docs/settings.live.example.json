@@ -1,4 +1,6 @@
 {
+  "onboarded": true,
+  "setupVersion": 2,
   "voiceMode": "live",
   "liveModel": "gemini-3.8-live",
   "liveVoice": "Charon",

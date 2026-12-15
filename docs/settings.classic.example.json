@@ -1,4 +1,6 @@
 {
+  "onboarded": true,
+  "setupVersion": 2,
   "voiceMode": "classic",
   "provider": "gemini",
   "model": "gemini-3.8-flash",
