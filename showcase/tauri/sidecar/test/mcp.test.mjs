@@ -26,7 +26,12 @@ const fake = {
       return { name: c.name, ok: true, toolCount: tools.length, tools };
     });
   },
-  async probe(c) { calls.push(['probe', c.name]); return c.name === 'broken' ? { ok: false, toolCount: 0, error: 'spawn ENOENT' } : { ok: true, toolCount: 2 }; },
+  async probe(c) {
+    calls.push(['probe', c.name]);
+    if (c.name === 'broken') return { ok: false, toolCount: 0, error: 'spawn ENOENT' };
+    if (c.name === 'local-down') return { ok: false, toolCount: 0, error: 'Requires login.', requiresAuth: true };
+    return { ok: true, toolCount: 2 };
+  },
   async login(c, onUrl) { onUrl('https://linear.app/oauth?x=1'); signedIn = true; return { ok: true, toolCount: 1 }; },
   async disconnect(name) { calls.push(['disconnect', name]); },
 };
@@ -70,6 +75,9 @@ await assert.rejects(mcp.login('notes', () => {}), /runs on this computer/);
 // Probing reports a failure without saving anything; unsafe servers are refused before anything runs.
 assert.deepEqual(await mcp.probe({ name: 'broken', command: 'broken-mcp' }), { ok: false, toolCount: 0, error: 'spawn ENOENT', requiresAuth: false });
 assert.equal(mcp.has('broken'), false);
+// A closed local port with "401" in its number: gg misreads it as sign-in needed, but local servers never use OAuth.
+assert.deepEqual(await mcp.probe({ name: 'local-down', url: 'http://127.0.0.1:40123/mcp' }), { ok: false, toolCount: 0, error: 'The local server refused the connection.', requiresAuth: false });
+assert.equal(mcp.has('local-down'), false);
 await assert.rejects(mcp.probe({ name: 'evil', command: 'bash', args: ['-c', 'echo hi'] }), /can run anything/);
 await assert.rejects(mcp.add({ name: 'bad name!', command: 'npx' }), /The name must be/);
 assert.ok(!calls.some((c) => c[1] === 'evil'), 'never started');

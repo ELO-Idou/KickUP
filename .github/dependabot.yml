@@ -16,10 +16,19 @@ updates:
       interval: weekly
     commit-message:
       prefix: "🔧 [chore] deps: "
+    ignore:
+      # The SDK must stay on the Claude Code version gg-core pins (test/claudecode.test.mjs), and the
+      # @kenkaiiii/* packages are released in lockstep. Upgrade them together by hand, not one at a time.
+      - dependency-name: "@anthropic-ai/claude-agent-sdk"
+      - dependency-name: "@kenkaiiii/gg-ai"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@kenkaiiii/gg-agent"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@kenkaiiii/gg-core"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@kenkaiiii/ggcoder"
+        update-types: ["version-update:semver-major"]
     groups:
-      # The SDK must match the Claude Code version gg-core pins (test/claudecode.test.mjs): they move together.
-      claude-code:
-        patterns: ["@anthropic-ai/claude-agent-sdk", "@kenkaiiii/*"]
       minor-and-patch:
         update-types: ["minor", "patch"]
 
