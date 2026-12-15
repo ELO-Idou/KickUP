@@ -12,8 +12,8 @@ const panes = [...html.matchAll(/id="pane-([a-z]+)"/g)].map((x) => x[1]);
 const PANES = js.match(/const PANES = \{([^}]+)\}/)[1].split(',').map((x) => x.trim().split(':')[0].trim()).filter(Boolean);
 assert.deepEqual(navPages, panes, 'a pane per sidebar button, in order');
 assert.deepEqual(PANES, navPages, 'a render function per page, in order');
-assert.ok(navPages.includes('secondbrain') && /function secondBrainPage\(\)/.test(js), 'the Second brain page');
-assert.match(html, />Second brain</);
+assert.ok(navPages.includes('secondbrain') && /function secondBrainPage\(\)/.test(js), 'the Notes (second brain) page');
+assert.match(html, />Notes</);
 
 // About: no button, pane, render code or link left.
 assert.ok(!navPages.includes('about') && !/nav-about|pane-about/.test(html));

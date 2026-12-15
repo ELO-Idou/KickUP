@@ -133,7 +133,7 @@ assert.match(opened, /no app called "NoSuchAppKickTest"/, 'treated as a link ope
   made.nextTurn();
   await draw.execute({ beats: [{ say: 'A card.', marks: [{ kind: 'note', text: 'hi' }] }] }, { toolCallId: 'd7' });
   assert.deepEqual(other.at(-1), { type: 'ink_clear' }, 'everything cleared, not just the screen marks');
-  assert.match(await draw.execute({ beats: [{ say: 'Another.', marks: [{ kind: 'note', text: 'two' }] }] }, { toolCallId: 'd8' }), /On screen now: p\d+ note “hi”, p\d+ note “two”\./, 'same request: cards add up');
+  assert.match(await draw.execute({ keep: true, beats: [{ say: 'Another.', marks: [{ kind: 'note', text: 'two' }] }] }, { toolCallId: 'd8' }), /On screen now: p\d+ note “hi”, p\d+ note “two”\./, 'cards add up when kept');
   // Another window comes to the front: the whole drawing goes (cards too), and the model is told nothing is there.
   fs.writeFileSync(path.join(dir, 'front.json'), JSON.stringify({ id: 9, app: 'Safari', title: 'x', bounds: [0, 0, 900, 700] }));
   await new Promise((r) => setTimeout(r, 1800));
@@ -194,13 +194,12 @@ assert.match(opened, /no app called "NoSuchAppKickTest"/, 'treated as a link ope
     made.ink.cleared();
     assert.equal(made.ink.describe(), '', 'unpinned, it goes with the rest');
   }
-  // Regression: "make everything" drew eight cards at once, which covered the screen. Four stay up; the model is
-  // told which closed, and what it lists as on screen is what's left.
+  // Many cards in one call are staged as slides now, so all six can stay; the model is told it's a staged explanation.
   made.nextTurn();
   const many = await draw.execute({ beats: ['a', 'b', 'c', 'd', 'e', 'f'].map((text) => ({ say: `Card ${text}.`, marks: [{ kind: 'note', text }] })) }, { toolCallId: 'd13' });
   assert.match(many, /Drew p\d+ note “a”, .*p\d+ note “f”\./, 'all six are named as drawn');
-  assert.match(many, /Only 4 cards stay up at once, so the oldest closed as newer ones were drawn \(p\d+, p\d+\)\./);
-  assert.match(many, /On screen now: p\d+ note “c”, p\d+ note “d”, p\d+ note “e”, p\d+ note “f”\./);
+  assert.match(many, /Staged as slides/);
+  assert.match(many, /On screen now: p\d+ note “a”, .*p\d+ note “f”\./);
   // A drawing that goes by itself (the setup showcase) keeps all of its cards.
   made.nextTurn();
   await made.ink.show(['a', 'b', 'c', 'd', 'e'].map((text) => ({ say: `Card ${text}.`, marks: [{ kind: 'note', text }] })), 'showcase-2', { fade: 5 });

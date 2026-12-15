@@ -17,4 +17,4 @@ jobs:
       - name: Check the title
         env:
           TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title" && .githooks/commit-msg "$RUNNER_TEMP/title"
+        run: printf '%s\n' "$TITLE" > "$RUNNER_TEMP/title" && bash .githooks/commit-msg "$RUNNER_TEMP/title"
