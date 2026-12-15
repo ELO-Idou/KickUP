@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="showcase/tauri/src-tauri/icons/icon.png" width="140" alt="Kick app icon — a cyan K on a dark rounded square">
+<img src="docs/art/kick-crimson.gif" width="180" alt="KICK in the Crimson look, a glowing crimson particle orb with pixel-matrix eyes">
 
 <h1>Kick</h1>
 
