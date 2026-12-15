@@ -4,6 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "🔧 [chore] ci: "
     groups:
       actions:
         patterns: ["*"]
@@ -12,6 +14,8 @@ updates:
     directory: /showcase/tauri/sidecar
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "🔧 [chore] deps: "
     groups:
       # The SDK must match the Claude Code version gg-core pins (test/claudecode.test.mjs): they move together.
       claude-code:
@@ -23,6 +27,8 @@ updates:
     directory: /showcase/tauri/src-tauri
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "🔧 [chore] deps: "
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
