@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/art/kick-orb.gif" width="180" alt="KICK, a glowing orb of light that ripples as it speaks">
+<img src="showcase/tauri/src-tauri/icons/icon.png" width="140" alt="Kick app icon — a cyan K on a dark rounded square">
 
 <h1>Kick</h1>
 
