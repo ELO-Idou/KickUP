@@ -98,9 +98,10 @@ your-notes/
 - **Claude** — Claude Pro/Max subscription or Anthropic API key
 - **ChatGPT** — ChatGPT plan sign-in or OpenAI API key
 - **Other providers** — xAI, Kimi, Z.AI (GLM), MiniMax, Xiaomi, DeepSeek, Sakana, OpenCode, OpenRouter and Hugging Face
-- **Local** — Ollama, LM Studio and custom local servers
+- **Local models** — Ollama, LM Studio, and custom OpenAI-compatible servers such as Strata (also llama.cpp, vLLM, oMLX and similar)
+- **Local voice** — Lemonade Server with OpenMOSS-TTS for cloned speech, or VoiceStudio (OmniVoice and other engines); speech-to-text on Windows and Linux uses NVIDIA Parakeet TDT 0.6B v3 on your PC (Apple’s on-device speech on macOS)
 
-Local models need vision, tool calls and a **32k+ context** window; **Lite mode** helps with smaller models.
+Local models need vision, tool calls and a **32k+ context** window; **Lite mode** helps with smaller models. Local voice needs no API key and stays on your computer.
 
 ## Safety
 
