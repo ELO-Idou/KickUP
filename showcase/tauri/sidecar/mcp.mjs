@@ -15,6 +15,20 @@ export const SECRET_MARK = '@kick-secret'; // an env or header value kept in the
 // The mark saved before the rename: still read as one, so kept keys keep working.
 export const isSecretMark = (v) => v === SECRET_MARK || v === '@roamies-secret';
 const PREFIX = (server) => `mcp__${server}__`;
+const isLoopbackUrl = (url) => {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === 'localhost' || host === '::1' || host === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(host);
+  } catch { return false; }
+};
+// A server on this computer never signs in through OAuth. gg's client treats any connect error whose text contains
+// "401" as needing login, which a closed local port like :40123 can trigger by accident.
+const normalizeConnectResult = (r, url) => {
+  const local = isLoopbackUrl(url);
+  const requiresAuth = !!r?.requiresAuth && !local;
+  const loginOnly = local && r?.requiresAuth && /^Requires login\.?$/i.test(String(r?.error ?? ''));
+  return { requiresAuth, error: loginOnly ? 'The local server refused the connection.' : (r?.error ?? null) };
+};
 
 /** Where other apps keep their MCP lists: GG Coder's, and Claude Desktop's. */
 export function importPaths({ home = os.homedir(), platform = process.platform, env = process.env } = {}) {
@@ -65,8 +79,9 @@ export function createMcp({ file = path.join(DIR, 'mcp.json'), secrets, manager 
     const { cfg, missing } = await resolved(name, entry);
     if (missing.length) { live.set(name, { ok: false, tools: [], needsKey: missing, error: `needs ${missing.join(', ')}` }); return live.get(name); }
     const [r] = await m.connectAllDetailed([cfg]);
-    live.set(name, { ok: !!r?.ok, tools: r?.tools ?? [], error: r?.error ?? null, requiresAuth: !!r?.requiresAuth });
-    log('mcp_connect', { name, ok: !!r?.ok, tools: r?.toolCount ?? 0, error: r?.error ? String(r.error).slice(0, 160) : null });
+    const normalized = normalizeConnectResult(r, entry.url);
+    live.set(name, { ok: !!r?.ok, tools: r?.tools ?? [], error: normalized.error, requiresAuth: normalized.requiresAuth });
+    log('mcp_connect', { name, ok: !!r?.ok, tools: r?.toolCount ?? 0, error: normalized.error ? String(normalized.error).slice(0, 160) : null });
     return live.get(name);
   }
   /** Connects every enabled server once (the first time a connection is needed); later calls wait for that. */
@@ -84,7 +99,8 @@ export function createMcp({ file = path.join(DIR, 'mcp.json'), secrets, manager 
     if (v.level === BLOCK) throw new Error(v.reason);
     const m = await getManager();
     const r = await m.probe(toConfig(name, { command, args, url, env, headers }));
-    return { ok: !!r.ok, toolCount: r.toolCount ?? 0, error: r.error ?? null, requiresAuth: !!r.requiresAuth };
+    const normalized = normalizeConnectResult(r, url);
+    return { ok: !!r.ok, toolCount: r.toolCount ?? 0, error: normalized.error, requiresAuth: normalized.requiresAuth };
   }
 
   /** Saves a server (its secret values to the store) and connects it. secretEnv / secretHeaders: values to keep secret. */
