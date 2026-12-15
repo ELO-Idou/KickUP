@@ -23,6 +23,10 @@ WEB_EXT=(--external:@mozilla/readability --external:turndown --external:turndown
   --external:@huggingface/transformers --external:ogg-opus-decoder "${WEB_EXT[@]}" \
   --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" \
   --log-level=warning
+# Meta-MCP Builder stdio wrapper (generated app tools): bundled so the packaged app's kick-node can run it.
+"$ES" app-mcp-server.mjs --bundle --platform=node --format=esm --target=node22 --outfile=dist/app-mcp-server.mjs \
+  --banner:js="import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" \
+  --log-level=warning
 # The sign-in pages GG Coder's libraries show in the browser say Kick (rebrand.mjs); fails if their words moved.
 node rebrand.mjs dist/sidekick.mjs dist/agentrun.mjs
 # The readers and their dependencies, laid out as npm installed them (a nested copy travels with its parent).

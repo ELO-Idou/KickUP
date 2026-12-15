@@ -20,8 +20,8 @@ use windows::Win32::System::Threading::{
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, EnumChildWindows, EnumWindows, GetClassNameW, GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, GWL_EXSTYLE, SW_RESTORE, WS_EX_TOOLWINDOW,
+    BringWindowToTop, EnumChildWindows, EnumWindows, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongW, GetWindowRect, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible, SetForegroundWindow, ShowWindow, GWL_EXSTYLE, GW_OWNER, SW_RESTORE, WS_EX_TOOLWINDOW,
 };
 
 pub fn hwnd(id: i64) -> HWND {
@@ -208,6 +208,19 @@ pub fn elevated_above_me(pid: u32) -> bool {
     el == Some(true)
 }
 
+/// Whether this helper runs elevated (for scan diagnostics).
+pub fn helper_elevated() -> Option<bool> {
+    token_elevated(unsafe { GetCurrentProcess() })
+}
+
+/// Whether a process token is elevated, when it can be read.
+pub fn process_elevated(pid: u32) -> Option<bool> {
+    let h = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }.ok()?;
+    let el = token_elevated(h);
+    let _ = unsafe { CloseHandle(h) };
+    el
+}
+
 /// Never point at Kick itself (its overlay windows cover every screen).
 pub fn is_kick(pid: u32, exe: &str) -> bool {
     static ME: OnceLock<(u32, Option<u32>)> = OnceLock::new();
@@ -326,6 +339,45 @@ pub fn windows() -> Vec<Win> {
 /// Every top-level window of a process that's showing (menus, pop-ups and small ones too), front to back.
 pub fn popups_of(pid: u32) -> Vec<HWND> {
     top_level().into_iter().filter(|&h| unsafe { IsWindowVisible(h).as_bool() } && !cloaked(h) && pid_of(h) == pid).collect()
+}
+
+/// A window directly from a raw HWND (scan --hwnd), bypassing the normal list filters.
+pub fn win_from_hwnd(h: HWND) -> Option<Win> {
+    if unsafe { !IsWindow(Some(h)).as_bool() } {
+        return None;
+    }
+    let class = class_of(h);
+    let mut pid = pid_of(h);
+    let title = text_of(h);
+    if class == "ApplicationFrameWindow" {
+        pid = real_pid(h, pid);
+    }
+    let (mut app, exe) = proc_names(pid);
+    if exe.eq_ignore_ascii_case("ApplicationFrameHost") && !title.is_empty() {
+        app = title.clone();
+    }
+    Some(Win { id: h.0 as isize as i64, pid, app, exe, title, r: px_to_pt(frame_px(h)) })
+}
+
+/// Visible owned/modal pop-up windows of the target (owner chain); used to scope app scans.
+pub fn owned_popups(pid: u32, owner: HWND) -> Vec<HWND> {
+    top_level().into_iter().filter(|&h| {
+        if h == owner || !unsafe { IsWindowVisible(h).as_bool() } || cloaked(h) || pid_of(h) != pid {
+            return false;
+        }
+        let mut cur = h;
+        for _ in 0..8 {
+            let Ok(p) = (unsafe { GetWindow(cur, GW_OWNER) }) else { break };
+            if p.0.is_null() {
+                break;
+            }
+            if p == owner {
+                return true;
+            }
+            cur = p;
+        }
+        false
+    }).collect()
 }
 
 pub fn front_hwnd() -> HWND {

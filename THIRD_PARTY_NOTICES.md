@@ -7,6 +7,7 @@ Kick is based on Roamies by Ken Kai and licensed under [AGPL-3.0](LICENSE). It b
 | [Tauri](https://tauri.app) 2 (`tauri`, `tauri-build`) and plugins `tauri-plugin-single-instance`, `tauri-plugin-updater` | desktop shell, see `showcase/tauri/src-tauri/Cargo.toml` | MIT OR Apache-2.0 |
 | [Node.js](https://nodejs.org) v24.22.2 | bundled runtime for the sidecar (version in `showcase/tauri/sidecar/fetch-node.sh`) | MIT |
 | [@kenkaiiii/gg-agent](https://github.com/KenKaiii/gg-framework), gg-ai, gg-core, ggcoder 5.108.0 | agent framework in the sidecar | AGPL-3.0-only |
+| [@modelcontextprotocol/server](https://www.npmjs.com/package/@modelcontextprotocol/server) 2.5.0 | MCP v2 stdio wrapper for generated app tools | Apache-2.0 |
 | [zod](https://zod.dev) 4.6.7 | schema validation in the sidecar | MIT |
 | [@anthropic-ai/claude-agent-sdk](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk) 0.3.321 | Claude sign-in support in the sidecar | Proprietary: "© Anthropic PBC. All rights reserved. Use is subject to the Legal Agreements outlined here: https://code.claude.com/docs/en/legal-and-compliance." (not open source) |
 | Claude Code | downloaded at sign-in with Claude, not bundled | Anthropic's terms |

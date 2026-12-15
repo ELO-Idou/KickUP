@@ -36,7 +36,7 @@ pub fn uia() -> &'static Uia {
     })
 }
 
-const PROPS: [UIA_PROPERTY_ID; 16] = [
+const PROPS: [UIA_PROPERTY_ID; 19] = [
     UIA_ControlTypePropertyId,
     UIA_NamePropertyId,
     UIA_BoundingRectanglePropertyId,
@@ -53,6 +53,9 @@ const PROPS: [UIA_PROPERTY_ID; 16] = [
     UIA_IsSelectionItemPatternAvailablePropertyId,
     UIA_IsExpandCollapsePatternAvailablePropertyId,
     UIA_IsTextPatternAvailablePropertyId,
+    UIA_AutomationIdPropertyId,
+    UIA_ClassNamePropertyId,
+    UIA_FrameworkIdPropertyId,
 ];
 
 fn var_bool(v: &VARIANT) -> bool {
@@ -109,6 +112,9 @@ pub struct Node {
     pub name: String,
     pub help: String,
     pub value: String,
+    pub automation_id: String,
+    pub class_name: String,
+    pub framework_id: String,
     pub r: Option<Rect>,
     pub enabled: bool,
     pub focused: bool,
@@ -142,6 +148,9 @@ impl Node {
             name: s(UIA_NamePropertyId),
             help: s(UIA_HelpTextPropertyId),
             value: s(UIA_ValueValuePropertyId),
+            automation_id: s(UIA_AutomationIdPropertyId),
+            class_name: s(UIA_ClassNamePropertyId),
+            framework_id: s(UIA_FrameworkIdPropertyId),
             r,
             enabled: b(UIA_IsEnabledPropertyId),
             focused: b(UIA_HasKeyboardFocusPropertyId),
@@ -187,25 +196,39 @@ impl Node {
 
 pub struct Tree {
     pub nodes: Vec<Node>,
+    pub truncated: bool,
 }
 
 const CONTENT: [i32; 11] = [CT_HYPERLINK, CT_TEXT, CT_GROUP, CT_BUTTON, CT_EDIT, CT_IMAGE, CT_LIST, CT_CUSTOM, CT_TABLE, CT_COMBOBOX, CT_CHECKBOX];
 
 impl Tree {
     pub fn empty() -> Tree {
-        Tree { nodes: vec![] }
+        Tree { nodes: vec![], truncated: false }
     }
     /// Everything under `root`, in reading order (depth first), at most `max` elements.
     pub fn read(root: &IUIAutomationElement, max: usize) -> Tree {
+        Self::read_limited(root, max, 60)
+    }
+    /// Scoped read with a depth cap, for manifests/scans; `truncated` tells the caller when a limit was hit.
+    pub fn read_limited(root: &IUIAutomationElement, max: usize, max_depth: usize) -> Tree {
         let Ok(c) = (unsafe { root.BuildUpdatedCache(&uia().cr) }) else { return Tree::empty() };
         let u = Units::now();
         let mut nodes: Vec<Node> = vec![];
+        let mut truncated = false;
         let mut stack: Vec<(IUIAutomationElement, Option<usize>, usize)> = vec![(c, None, 0)];
         while let Some((el, parent, depth)) = stack.pop() {
             if nodes.len() >= max {
+                truncated = true;
                 break;
             }
-            let kids = if depth < 60 { unsafe { el.GetCachedChildren() }.ok() } else { None };
+            let kids = if depth < max_depth {
+                unsafe { el.GetCachedChildren() }.ok()
+            } else {
+                if unsafe { el.GetCachedChildren() }.ok().and_then(|k| unsafe { k.Length() }.ok()).is_some_and(|n| n > 0) {
+                    truncated = true;
+                }
+                None
+            };
             let i = nodes.len();
             nodes.push(Node::of(el, &u, parent));
             if let Some(p) = parent {
@@ -237,7 +260,7 @@ impl Tree {
             let n = &mut nodes[i];
             (n.web_root, n.text_area, n.web) = (web_root, text_area, web);
         }
-        Tree { nodes }
+        Tree { nodes, truncated }
     }
     pub fn of_window(w: &Win) -> Tree {
         match unsafe { uia().a.ElementFromHandle(hwnd(w.id)) } {
@@ -315,6 +338,93 @@ impl Tree {
             item["id"] = (i + 1).into();
             (n, item)
         }).collect()
+    }
+
+    fn scan_label(&self, i: usize) -> String {
+        let n = &self.nodes[i];
+        let mut label = n.label();
+        if label.trim().is_empty() && n.is_field() {
+            label = self.nearby_label(i).unwrap_or_default();
+        }
+        if n.is_field() && n.name.trim().is_empty() && !n.help.is_empty() && label == n.help {
+            if let Some(near) = self.nearby_label(i).filter(|l| *l != n.help) {
+                label = format!("{near} ({})", n.help);
+            }
+        }
+        label
+    }
+
+    fn parent_path(&self, i: usize) -> String {
+        let mut parts = vec![];
+        let mut cur = self.nodes[i].parent;
+        while let Some(p) = cur {
+            let n = &self.nodes[p];
+            let mut s = n.role().map(String::from).unwrap_or_else(|| kind_word(n.ct).to_string());
+            if !n.automation_id.trim().is_empty() {
+                s.push('#');
+                s.push_str(n.automation_id.trim());
+            }
+            let name = n.name.trim();
+            if !name.is_empty() {
+                s.push_str(" \"");
+                s.push_str(&name.chars().take(60).collect::<String>());
+                s.push('"');
+            }
+            parts.push(s);
+            cur = n.parent;
+        }
+        parts.reverse();
+        parts.join(" > ")
+    }
+
+    /// Scoped scan output for Meta-MCP Builder: stable identity fields, patterns and parent path.
+    pub fn scan_items(&self, view: Rect, limit: usize) -> Vec<Value> {
+        let mut out = vec![];
+        for (i, n) in self.nodes.iter().enumerate() {
+            if out.len() >= limit {
+                break;
+            }
+            let Some(f) = n.r else { continue };
+            if f.w <= 1.0 || f.h <= 1.0 || !n.enabled {
+                continue;
+            }
+            let has_id = !n.automation_id.trim().is_empty();
+            if n.role().is_none() && !has_id && !n.focusable {
+                continue;
+            }
+            let mut patterns: Vec<&str> = vec![];
+            if n.invoke { patterns.push("invoke"); }
+            if n.toggle { patterns.push("toggle"); }
+            if n.select { patterns.push("select"); }
+            if n.expand { patterns.push("expand"); }
+            if n.val_avail { patterns.push(if n.val_ro { "value-readonly" } else { "value" }); }
+            if n.text_pat { patterns.push("text"); }
+            let mut item = json!({
+                "id": out.len() + 1,
+                "role": n.role().unwrap_or_else(|| kind_word(n.ct)),
+                "controlType": n.ct,
+                "label": self.scan_label(i).chars().take(120).collect::<String>(),
+                "automationId": n.automation_id.chars().take(160).collect::<String>(),
+                "className": n.class_name.chars().take(160).collect::<String>(),
+                "frameworkId": n.framework_id.chars().take(80).collect::<String>(),
+                "parentPath": self.parent_path(i),
+                "bounds": f.ints(),
+                "enabled": n.enabled,
+                "offscreen": view.intersection(&f).map_or(true, |s| s.area() < f.area() * 0.5),
+                "patterns": patterns,
+            });
+            if !n.password && !n.value.is_empty() {
+                item["value"] = n.value.chars().take(120).collect::<String>().into();
+            }
+            if n.focused {
+                item["focused"] = true.into();
+            }
+            if n.password {
+                item["password"] = true.into();
+            }
+            out.push(item);
+        }
+        out
     }
 
     /// Any element whose text matches `query`, best first: exact, then whole words, then contains; words on the page

@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "app": { "id": "winworker", "name": "WinWorker" },
+  "name": "create_draft_offer",
+  "title": "Create draft offer",
+  "description": "Create a draft offer in WinWorker from structured positions. Generates a CSV file and imports it through the UI instead of typing grid rows; does not send or finalize the offer. Selectors are an illustrative Phase 0 template — confirm them with `kick-hands scan --hwnd <window>` before production use.",
+  "target": "app:WinWorker",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "customer": { "type": "string" },
+      "currency": { "type": "string", "default": "EUR" },
+      "positions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "sku": { "type": "string" },
+            "description": { "type": "string" },
+            "quantity": { "type": "number" },
+            "unitPrice": { "type": "number" }
+          },
+          "required": ["sku", "quantity", "unitPrice"]
+        }
+      },
+      "notes": { "type": "string" }
+    },
+    "required": ["customer", "positions"]
+  },
+  "annotations": { "readOnlyHint": false, "destructiveHint": false },
+  "approval": { "requiresApproval": true },
+  "preconditions": [
+    { "kind": "window", "appContains": "WinWorker" },
+    { "kind": "not_elevated" },
+    { "kind": "element_exists", "selector": { "role": "button", "name": "New Offer" } }
+  ],
+  "steps": [
+    {
+      "do": "generate_file",
+      "transform": "json_to_csv",
+      "as": "positionsCsv",
+      "path": "offer-positions.csv",
+      "input": {
+        "columns": [
+          { "key": "sku", "label": "sku" },
+          { "key": "description", "label": "description" },
+          { "key": "quantity", "label": "quantity" },
+          { "key": "unitPrice", "label": "unit_price" }
+        ],
+        "rows": "{{positions}}"
+      }
+    },
+    { "do": "click", "selector": { "role": "button", "name": "New Offer" } },
+    { "do": "wait_for", "selector": { "role": "button", "name": "Import positions" }, "timeoutMs": 8000 },
+    { "do": "set_value", "selector": { "role": "text field", "name": "Customer" }, "value": "{{customer}}" },
+    { "do": "choose", "selector": { "role": "dropdown", "name": "Currency" }, "option": "{{currency}}" },
+    { "do": "set_value", "selector": { "role": "text field", "name": "Notes" }, "value": "{{notes}}" },
+    { "do": "click", "selector": { "role": "button", "name": "Import positions" } },
+    { "do": "set_value", "selector": { "role": "text field", "name": "File name" }, "value": "{{files.positionsCsv}}" },
+    { "do": "click", "selector": { "role": "button", "name": "Open" } },
+    { "do": "click", "selector": { "role": "button", "name": "Save Draft" } }
+  ],
+  "postconditions": [
+    { "kind": "text", "contains": "Draft offer created" }
+  ],
+  "output": { "kind": "text" }
+}

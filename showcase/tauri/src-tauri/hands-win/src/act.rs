@@ -211,6 +211,13 @@ impl Ctx {
         Tree::of_window(&self.w)
     }
     fn el(&self, s: &Value) -> Option<(Node, Value)> {
+        if let Some(aid) = s.get("automation_id").and_then(Value::as_str).filter(|x| !x.is_empty()) {
+            let hits: Vec<&(Node, Value)> = self.controls.iter().filter(|(n, _)| n.automation_id == aid).collect();
+            if let Some(h) = hits.iter().find(|c| c.1["offscreen"].as_bool() != Some(true)) {
+                return Some((*h).clone());
+            }
+            return hits.first().map(|h| (*h).clone());
+        }
         let id = s.get("id").and_then(Value::as_i64)?;
         (id >= 1 && id as usize <= self.controls.len()).then(|| self.controls[id as usize - 1].clone())
     }
@@ -887,6 +894,9 @@ fn empty_node(el: windows::Win32::UI::Accessibility::IUIAutomationElement, passw
         name: String::new(),
         help: String::new(),
         value: String::new(),
+        automation_id: String::new(),
+        class_name: String::new(),
+        framework_id: String::new(),
         r: None,
         enabled: true,
         focused: true,

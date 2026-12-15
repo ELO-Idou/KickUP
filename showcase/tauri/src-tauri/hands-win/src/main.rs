@@ -8,6 +8,7 @@
 //   kick-hands locate front|app:<name>|window:<id>|screen
 //   kick-hands select <out.png>             drag to choose an area (Esc cancels)
 //   kick-hands ui front|app:<name>|window:<id> [controls]
+//   kick-hands scan [--hwnd <id> | --target front|app:<name>|window:<id>] [--max-nodes N] [--max-depth N]
 //   kick-hands locate-control <target> <id>
 //   kick-hands find-text <target> <text> [scroll]
 //   kick-hands ocr-find <target> <text> [all]
@@ -173,6 +174,75 @@ fn windows_main(cmd: &str, args: &[String]) -> ! {
             let note = if items.is_empty() { "This app shares no controls. Use a screenshot plus click at coordinates instead." } else { "" };
             out(json!({ "ok": true, "window": win_info(&w), "controls": items, "texts": logic::page_text(on, 5000), "elsewhere": logic::offscreen_text(off, 4000), "note": note }))
         }
+        "scan" => {
+            let mut raw_hwnd: Option<i64> = None;
+            let mut target = String::from("front");
+            let mut max_nodes = 1500usize;
+            let mut max_depth = 14usize;
+            let mut i = 1;
+            while i < args.len() {
+                match args[i].as_str() {
+                    "--hwnd" => { i += 1; raw_hwnd = args.get(i).and_then(|s| s.parse::<i64>().ok()); }
+                    "--target" => { i += 1; if let Some(s) = args.get(i) { target = s.clone(); } }
+                    "--max-nodes" => { i += 1; if let Some(n) = args.get(i).and_then(|s| s.parse::<usize>().ok()) { max_nodes = n.clamp(100, 10_000); } }
+                    "--max-depth" => { i += 1; if let Some(n) = args.get(i).and_then(|s| s.parse::<usize>().ok()) { max_depth = n.clamp(2, 32); } }
+                    other if !other.starts_with('-') => target = other.to_string(),
+                    _ => {}
+                }
+                i += 1;
+            }
+            let w = if let Some(id) = raw_hwnd { win::win_from_hwnd(win::hwnd(id)) } else { resolve(&target) }.unwrap_or_else(|| fail("No matching window is open."));
+            if win::is_kick(w.pid, &w.exe) { fail("Kick's own windows can't be scanned."); }
+            let mut roots: Vec<(logic::Win, bool)> = vec![(w.clone(), false)];
+            for dh in win::owned_popups(w.pid, win::hwnd(w.id)).into_iter().take(8) {
+                if let Some(dw) = win::win_from_hwnd(dh) { roots.push((dw, true)); }
+            }
+            let mut nodes: Vec<Value> = vec![];
+            let mut windows_list: Vec<Value> = vec![];
+            let mut texts: Vec<String> = vec![];
+            let mut elsewhere: Vec<String> = vec![];
+            let mut truncated = false;
+            for (rw, dialog) in roots {
+                let remaining = max_nodes.saturating_sub(nodes.len());
+                if remaining == 0 { truncated = true; break; }
+                let Some(root_el) = (unsafe { uia::uia().a.ElementFromHandle(win::hwnd(rw.id)).ok() }) else { continue };
+                let tree = uia::Tree::read_limited(&root_el, remaining, max_depth);
+                if tree.truncated { truncated = true; }
+                if !dialog {
+                    let (on, off) = tree.scan_text(rw.r);
+                    texts = logic::page_text(on, 5000);
+                    elsewhere = logic::offscreen_text(off, 4000);
+                }
+                windows_list.push(win_info(&rw));
+                for mut item in tree.scan_items(rw.r, remaining) {
+                    item["id"] = (nodes.len() + 1).into();
+                    item["windowId"] = rw.id.into();
+                    if dialog { item["dialog"] = true.into(); }
+                    nodes.push(item);
+                }
+            }
+            let helper_elevated = win::helper_elevated();
+            let target_elevated = win::process_elevated(w.pid);
+            let elevated_above_me = win::elevated_above_me(w.pid);
+            let mut result = json!({
+                "ok": true,
+                "helper": { "elevated": helper_elevated },
+                "window": win_info(&w),
+                "process": { "pid": w.pid, "exe": w.exe, "exePath": win::exe_path(w.pid), "elevated": target_elevated, "elevatedAboveMe": elevated_above_me },
+                "windows": windows_list,
+                "nodes": nodes,
+                "texts": texts,
+                "elsewhere": elsewhere,
+                "truncated": truncated,
+                "limits": { "maxNodes": max_nodes, "maxDepth": max_depth },
+            });
+            if elevated_above_me {
+                result["warning"] = format!("{} is running as administrator, but Kick's helper is not elevated. Windows blocks UI Automation and input on elevated apps; run Kick as administrator or restart {} normally.", w.app, w.app).into();
+            } else if let Some(name) = logic::hands_off(&w.exe) {
+                result["warning"] = format!("{name} is on Kick's hands-off list: Kick may point at it but never click or type in it.").into();
+            }
+            out(result);
+        }
         "locate-control" => {
             let (Some(w), Some(id)) = (arg(1).and_then(resolve), arg(2).and_then(|s| s.parse::<usize>().ok())) else { fail("usage: locate-control <target> <id>") };
             let items = uia::Tree::of_window(&w).walk(w.r, 260);
@@ -333,6 +403,10 @@ mod smoke {
         let ui = hands(&["ui", &target]);
         let field = ui["controls"].as_array().and_then(|c| c.iter().find(|c| ["text field", "text area"].contains(&c["role"].as_str().unwrap_or(""))).cloned());
         check("ui finds the text box", field.is_some(), ui.to_string());
+        let scan = hands(&["scan", "--hwnd", &id.to_string(), "--max-nodes", "800", "--max-depth", "10"]);
+        let nodes = scan["nodes"].as_array().cloned().unwrap_or_default();
+        let stable = nodes.iter().any(|n| n["className"].as_str().is_some_and(|s| !s.is_empty()) && n["frameworkId"].as_str().is_some_and(|s| !s.is_empty()) && n.get("automationId").is_some() && n.get("parentPath").is_some());
+        check("scan exposes stable UIA selectors", scan["ok"] == json!(true) && scan["process"]["exePath"].as_str().is_some_and(|s| !s.is_empty()) && stable, scan.to_string());
         if let Some(f) = field {
             let plan = json!({ "window": id, "steps": [{ "do": "fill", "id": f["id"], "text": phrase }] }).to_string();
             let r = hands(&["act", &plan]);
