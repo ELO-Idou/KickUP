@@ -4,7 +4,7 @@ Kick is based on Roamies by Ken Kai and licensed under [AGPL-3.0](LICENSE). It b
 
 | Component | How it's used | License |
 | --------- | ------------- | ------- |
-| [Tauri](https://tauri.app) 2 (`tauri`, `tauri-build`) and plugins `tauri-plugin-single-instance`, `tauri-plugin-updater` | desktop shell, see `showcase/tauri/src-tauri/Cargo.toml` | MIT OR Apache-2.0 |
+| [Tauri](https://tauri.app) 2 (`tauri`, `tauri-build`, vendored `tauri-runtime-wry` with the #15411 fix) and plugins `tauri-plugin-single-instance`, `tauri-plugin-updater` | desktop shell, see `showcase/tauri/src-tauri/Cargo.toml` | MIT OR Apache-2.0 |
 | [Node.js](https://nodejs.org) v24.22.2 | bundled runtime for the sidecar (version in `showcase/tauri/sidecar/fetch-node.sh`) | MIT |
 | [@kenkaiiii/gg-agent](https://github.com/KenKaiii/gg-framework), gg-ai, gg-core, ggcoder 5.108.0 | agent framework in the sidecar | AGPL-3.0-only |
 | [@modelcontextprotocol/server](https://www.npmjs.com/package/@modelcontextprotocol/server) 2.5.0 | MCP v2 stdio wrapper for generated app tools | Apache-2.0 |

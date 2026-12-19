@@ -30,6 +30,12 @@ gtk = "=0.18.2"
 x11rb = "=0.14.0"
 zbus = "=6.5.0"
 
+# Windows: backport of tauri-apps/tauri#15411 (not in a 2.12 release yet). Cloning a webview handle off the
+# main thread used to touch tao's non-atomic event-loop Rc and corrupt the heap (0xC0000374); see
+# vendor/tauri-runtime-wry/README.md.
+[patch.crates-io]
+tauri-runtime-wry = { path = "vendor/tauri-runtime-wry" }
+
 [profile.release]
 lto = true
 codegen-units = 1
